@@ -3,9 +3,13 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.event.MouseEvent;
-import java.awt.event.MouseMotionListener;
+import java.awt.Font;
 import java.awt.event.ActionEvent;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
 import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
 import javax.swing.InputMap;
@@ -15,7 +19,7 @@ import java.util.Random;
 
 import javax.swing.JPanel;
 
-public class GamePanel extends JPanel implements Runnable, MouseMotionListener{//digunakan untuk mengatur tampilan dalam jendela
+public class GamePanel extends JPanel implements Runnable{//digunakan untuk mengatur tampilan dalam jendela
    //PENGATURAN SCREEN
     final int pixel = 16;
     final int skala = 3;
@@ -32,9 +36,14 @@ public class GamePanel extends JPanel implements Runnable, MouseMotionListener{/
     boolean gerakKiri;
     boolean gerakKanan;
     boolean tembak;
+    boolean gameOver;
     
     int musuhSebelum = 0 ;
     int musuhSekarang = 1;
+    
+    int score = 0;
+    int highscore = 0;
+    String namaplayer;
     
     //menentukan titik awal pesawat muncul
     //player memiliki tinggi 48 piksel dengan ukuran layar 672 piksel
@@ -54,9 +63,9 @@ public class GamePanel extends JPanel implements Runnable, MouseMotionListener{/
     
     //menambahkan peluru musuh kedalam gamePanel
     java.util.ArrayList<Peluru> peluruMusuh = new java.util.ArrayList<>(); 
-    int jedaTembakMusuh = 0; //menentukan jeda tembak musuh
     
-    public GamePanel() {
+    public GamePanel(String namaplayer) {
+         this.namaplayer = namaplayer;
          InputMap input = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
          ActionMap actions = getActionMap();
          
@@ -94,7 +103,6 @@ public class GamePanel extends JPanel implements Runnable, MouseMotionListener{/
         this.setBackground(Color.black);
         this.setDoubleBuffered(true);
         
-        this.addMouseMotionListener(this);
         
     perisai = new Perisai();      //menambah perisai dalam frame
     
@@ -108,9 +116,24 @@ public class GamePanel extends JPanel implements Runnable, MouseMotionListener{/
                                                                                      //memanggil method setAktif dalam class perisai
     actions.put("perisaiNonaktif", new AbstractAction(){
         @Override public void actionPerformed(ActionEvent e){perisai.setAktif(false);
-            ;}
+            }
     });
-       
+    actions.put("perisaiAktif", new AbstractAction(){
+        @Override public void actionPerformed(ActionEvent e){
+            if(gameOver){
+                pesawat.reset(mouseX, mouseY);
+                daftarMusuh.clear();
+                peluruMusuh.clear();
+                daftarpeluru.clear();
+                musuhSebelum = 0;
+                musuhSekarang = 1;
+                score = 0;
+                gameOver = false;
+            }else{
+                perisai.setAktif(true);
+            }
+        }
+    });
     }
     public void mulaigame() {
         gamethread = new Thread(this); 
@@ -141,7 +164,9 @@ public class GamePanel extends JPanel implements Runnable, MouseMotionListener{/
     }
     
     public void update() {   //memperbarui logika dibalik layar
-        
+        if (gameOver){
+            return;
+        }
         //memperbarui posisi player tiap frame (bergerak 7 piksel tiap frame)
         if (gerakKiri){
                     pesawat.gerakHorizontal(-7, LebarLayar);
@@ -212,7 +237,7 @@ public class GamePanel extends JPanel implements Runnable, MouseMotionListener{/
                i--;
            }
        }
-       
+       // pemain terkena peluru musuh
        for (int i = 0; i < daftarpeluru.size(); i++){
            Peluru peluru = daftarpeluru.get(i);
            for (int j = 0; j < daftarMusuh.size(); j++){
@@ -221,20 +246,59 @@ public class GamePanel extends JPanel implements Runnable, MouseMotionListener{/
                if (peluru.getBounds().intersects(MUSUH.getBounds())){
                    daftarMusuh.remove(j);
                    daftarpeluru.remove(i);                               //menghapus musuh dan peluru saat bertemuan
+                   score += 10;
                    i--;     
                    break;
                }
            }
        }
-       
+
        for(int i = 0; i < peluruMusuh.size(); i++){
            if (perisai.menyentuh(pesawat, peluruMusuh.get(i))){
                peluruMusuh.remove(i);                                 //peluru musuh dihapus saat menyentuh perisai
                i--;
            }
        }
+       for(int i = 0; i < peluruMusuh.size(); i++){
+           if(peluruMusuh.get(i).getBounds().intersects(pesawat.getBounds())){
+               peluruMusuh.remove(i);
+               i--;
+               pesawat.takedamage(1);
+               if(pesawat.hp <= 0){
+                   gameOver = true;
+                   if(score > highscore){
+                       highscore = score;
+                       simpanhighscore(highscore);
+                   }
+               }
+           }
+       }
     }
-    
+    public int bacahighscore(){
+        int nilaitersimpan = 0;
+        try {
+            FileReader pembacafile = new FileReader("highscore.txt");
+            BufferedReader pembacabuffered = new BufferedReader(pembacafile);
+            String baris = pembacabuffered.readLine();
+            if(baris != null){
+                nilaitersimpan = Integer.parseInt(baris);
+            }
+            pembacabuffered.close();
+        }catch(IOException e){
+            System.out.println("File highscore belum ada, akan muncul setelah memainkan");
+        }
+        return nilaitersimpan;
+    }
+    public void simpanhighscore(int scorebaru){
+        try{
+            FileWriter penulisfile = new FileWriter("highscore.txt");
+            BufferedWriter penulisbuffered = new BufferedWriter(penulisfile);
+            penulisbuffered.write(String.valueOf(scorebaru));
+            penulisbuffered.close();
+        }catch(IOException e){
+            System.out.println("Gagal menyimpan high score: " + e.getMessage());
+        }
+    }
 
     
     @Override     //menggambar ke layar
@@ -256,21 +320,21 @@ public class GamePanel extends JPanel implements Runnable, MouseMotionListener{/
         for(Peluru p : peluruMusuh){
             p.draw(g2d);
         }
+        g2d.setColor(Color.WHITE);
+        g2d.setFont(new Font("Arial", Font.BOLD,18));
+        g2d.drawString("Player: " + namaplayer , 15, 25);
+        g2d.drawString("HP: " + pesawat.hp, 15, 50);
+        g2d.drawString("Score: " + score + " | High Score: " + highscore, 15, 75);
+        
+        if(gameOver){
+            g2d.setColor(Color.red);
+            g2d.setFont(new Font("Arial",Font.BOLD, 48));
+            g2d.drawString("GAME OVER", LebarLayar / 2 - 150, PanjangLayar / 2);
+            
+            g2d.setColor(Color.YELLOW);
+            g2d.setFont(new Font("Arial", Font.BOLD, 20));
+            g2d.drawString("Tekan SPACE Untuk Main Lagi", LebarLayar / 2 - 145, PanjangLayar / 2 + 40);
+        }
         g2d.dispose(); //menghapus bekas setelah menggambar satu frame
     }
-    
-    
-    
-    @Override
-    public void mouseDragged(MouseEvent e) {
-        mouseX = e.getX();
-        mouseY = e.getY();
-    }
-
-    @Override
-    public void mouseMoved(MouseEvent e) {
-       mouseX = e.getX();
-       mouseY = e.getY();
-    }
-
 }

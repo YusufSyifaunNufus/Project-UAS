@@ -17,11 +17,10 @@ public class Peluru {
     int y;
     final int panjang = 12;
     final int lebar = 5;
-    int kecepatan = 10;
     int kecepatanY;
     Color warna;
     
-    public Peluru peluruPemain(int Xawal, int Yawal) {  //membuat objek peluru pemain
+    public static Peluru peluruPemain(int Xawal, int Yawal) {  //membuat objek peluru pemain
     return new Peluru(Xawal, Yawal, -10, Color.GREEN); // peluru pemain ke atas
 }
     public static Peluru peluruMusuh(int Xawal, int Yawal){    //membuat objek peluru musuh
